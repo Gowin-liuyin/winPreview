@@ -1,7 +1,9 @@
+using System.IO;
 using Microsoft.Web.WebView2.Core;
 using winPreview.Core.Models;
+using winPreview.Core.Services;
 
-namespace winPreview;
+namespace winPreview.Rendering;
 
 public interface IFileRenderer
 {
@@ -23,7 +25,7 @@ public sealed class MarkdownRenderer : IFileRenderer
 
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var md = File.ReadAllText(file.FullPath);
+        var md = System.IO.File.ReadAllText(file.FullPath);
         view.NavigateToString(_inner.Render(md));
         return Task.CompletedTask;
     }
@@ -33,7 +35,7 @@ public sealed class CodeRenderer : IFileRenderer
 {
     public async Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var code = await File.ReadAllTextAsync(file.FullPath);
+        var code = await System.IO.File.ReadAllTextAsync(file.FullPath);
         var lang = DetectLanguage(file.FullPath);
         view.NavigateToString(MonacoHost.GetHtml(code, lang));
     }
@@ -77,10 +79,10 @@ public sealed class ImageRenderer : IFileRenderer
     {
         var uri = new Uri(file.FullPath).AbsoluteUri;
         view.NavigateToString(
-            $"<!DOCTYPE html><html><head><style>" +
-            $"body{{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1e1e1e}}" +
-            $"img{{max-width:100%;max-height:100%;object-fit:contain}}" +
-            $"</style></head><body><img src=\"{uri}\" /></body></html>");
+            "<!DOCTYPE html><html><head><style>" +
+            "body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1e1e1e}" +
+            "img{max-width:100%;max-height:100%;object-fit:contain}" +
+            "</style></head><body><img src=\"" + uri + "\" /></body></html>");
         return Task.CompletedTask;
     }
 }
@@ -89,12 +91,12 @@ public sealed class PlainTextRenderer : IFileRenderer
 {
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var text = File.ReadAllText(file.FullPath);
+        var text = System.IO.File.ReadAllText(file.FullPath);
         var escaped = System.Net.WebUtility.HtmlEncode(text);
         view.NavigateToString(
-            $"<!DOCTYPE html><html><head><style>" +
-            $"body{{font-family:'Cascadia Code',Consolas,monospace;padding:24px;white-space:pre-wrap;word-break:break-word}}" +
-            $"</style></head><body>{escaped}</body></html>");
+            "<!DOCTYPE html><html><head><style>" +
+            "body{font-family:'Cascadia Code',Consolas,monospace;padding:24px;white-space:pre-wrap;word-break:break-word}" +
+            "</style></head><body>" + escaped + "</body></html>");
         return Task.CompletedTask;
     }
 }

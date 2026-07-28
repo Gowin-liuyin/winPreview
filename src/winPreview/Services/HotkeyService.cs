@@ -1,5 +1,5 @@
-using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using Vanara.PInvoke;
 
 namespace winPreview.Services;
@@ -11,16 +11,16 @@ public sealed class HotkeyService : IDisposable
     private const uint VK_SPACE = 0x20;
 
     private readonly IntPtr _hwnd;
-    private readonly HwndSource _source;
+    private readonly HwndSource? _source;
     private bool _disposed;
 
     public event EventHandler? HotkeyPressed;
 
     public HotkeyService(Window window)
     {
-        var helper = new System.Windows.Interop.WindowInteropHelper(window);
+        var helper = new WindowInteropHelper(window);
         _hwnd = helper.Handle;
-        _source = System.Windows.Interop.HwndSource.FromHwnd(_hwnd);
+        _source = HwndSource.FromHwnd(_hwnd);
         _source?.AddHook(WndProc);
 
         if (!User32.RegisterHotKey(_hwnd, HOTKEY_ID, (User32.HotKeyModifiers)MOD_SHIFT, VK_SPACE))

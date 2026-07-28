@@ -18,8 +18,12 @@ public sealed class TrayIconService : IDisposable
         };
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Show", (_, _) => getMainWindow().Show());
-        menu.Items.Add("Exit", (_, _) => System.Windows.Application.Current.Shutdown());
+        var showItem = new ToolStripMenuItem("Show");
+        showItem.Click += (_, _) => getMainWindow().Show();
+        var exitItem = new ToolStripMenuItem("Exit");
+        exitItem.Click += (_, _) => System.Windows.Application.Current.Shutdown();
+        menu.Items.Add(showItem);
+        menu.Items.Add(exitItem);
         _icon.ContextMenuStrip = menu;
 
         _icon.DoubleClick += (_, _) =>

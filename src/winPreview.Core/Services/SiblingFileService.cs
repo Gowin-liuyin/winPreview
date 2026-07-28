@@ -11,23 +11,25 @@ public interface ISiblingFileService
 public sealed class SiblingFileService : ISiblingFileService
 {
     private readonly Func<string, IEnumerable<string>> _enumerate;
+    private readonly Func<string, bool> _dirExists;
 
-    public SiblingFileService() : this(Directory.EnumerateFiles) { }
+    public SiblingFileService() : this(Directory.EnumerateFiles, Directory.Exists) { }
 
-    public SiblingFileService(Func<string, IEnumerable<string>> enumerate)
+    public SiblingFileService(Func<string, IEnumerable<string>> enumerate, Func<string, bool> dirExists)
     {
         _enumerate = enumerate;
+        _dirExists = dirExists;
     }
 
     public IReadOnlyList<PreviewFile> GetSiblings(PreviewFile current)
     {
-        if (!Directory.Exists(current.Directory)) return Array.Empty<PreviewFile>();
+        if (!_dirExists(current.Directory)) return Array.Empty<PreviewFile>();
 
         return _enumerate(current.Directory)
             .Select(p => FileTypeClassifier.BuildPreviewFile(p))
             .Where(f => f is not null)
             .Cast<PreviewFile>()
-            .OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 

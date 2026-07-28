@@ -1,4 +1,5 @@
 using Markdig;
+using System.Text.RegularExpressions;
 using winPreview.Core.Models;
 
 namespace winPreview.Core.Services;
@@ -15,9 +16,16 @@ public sealed class MarkdigRenderer : IMarkdownRenderer
         .UseEmojiAndSmiley()
         .Build();
 
+    // Strip dangerous HTML that Markdig passes through — XSS boundary.
+    // ponytail: regex strip, use HtmlSanitizer package if rules get more complex.
+    private static readonly Regex ScriptPattern = new(
+        @"<\s*script[^>]*>.*?<\s*/\s*script\s*>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+
     public string Render(string markdown)
     {
         var html = Markdown.ToHtml(markdown, Pipeline);
+        html = ScriptPattern.Replace(html, string.Empty);
         return WrapHtml(html);
     }
 

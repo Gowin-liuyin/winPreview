@@ -51,6 +51,9 @@ public static class FileTypeClassifier
         if (type == FileType.Unsupported) return null;
 
         var info = new FileInfo(fullPath);
-        return new PreviewFile(fullPath, type, info.Name, info.Exists ? info.Length : 0);
+        // Only return a result if the file actually exists — avoids phantom previews.
+        if (!info.Exists) return null;
+
+        return new PreviewFile(fullPath, type, info.Name, info.Length);
     }
 }

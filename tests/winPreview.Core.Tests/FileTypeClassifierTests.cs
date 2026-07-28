@@ -1,65 +1,84 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using winPreview.Core.Models;
 using winPreview.Core.Services;
 
 namespace winPreview.Core.Tests;
 
+[TestClass]
 public class FileTypeClassifierTests
 {
-    [Theory]
-    [InlineData("a.png", FileType.Image)]
-    [InlineData("a.PNG", FileType.Image)]
-    [InlineData("a.svg", FileType.Image)]
-    [InlineData("a.heic", FileType.Image)]
-    [InlineData("a.pdf", FileType.Pdf)]
-    [InlineData("a.md", FileType.Markdown)]
-    [InlineData("a.markdown", FileType.Markdown)]
-    [InlineData("a.cs", FileType.Code)]
-    [InlineData("a.py", FileType.Code)]
-    [InlineData("a.vue", FileType.Code)]
-    [InlineData("a.json", FileType.Code)]
-    [InlineData("a.txt", FileType.PlainText)]
-    [InlineData("a.csv", FileType.PlainText)]
-    [InlineData("a.exe", FileType.Unsupported)]
-    [InlineData("a.dll", FileType.Unsupported)]
-    [InlineData("a.zip", FileType.Unsupported)]
+    private static string _testDir = null!;
+
+    [ClassInitialize]
+    public static void ClassInit(TestContext _)
+    {
+        _testDir = Path.Combine(Path.GetTempPath(), "wp_cls_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(_testDir);
+    }
+
+    [ClassCleanup]
+    public static void ClassCleanup()
+    {
+        if (Directory.Exists(_testDir)) Directory.Delete(_testDir, true);
+    }
+
+    [DataTestMethod]
+    [DataRow("a.png", FileType.Image)]
+    [DataRow("a.PNG", FileType.Image)]
+    [DataRow("a.svg", FileType.Image)]
+    [DataRow("a.heic", FileType.Image)]
+    [DataRow("a.pdf", FileType.Pdf)]
+    [DataRow("a.md", FileType.Markdown)]
+    [DataRow("a.markdown", FileType.Markdown)]
+    [DataRow("a.cs", FileType.Code)]
+    [DataRow("a.py", FileType.Code)]
+    [DataRow("a.vue", FileType.Code)]
+    [DataRow("a.json", FileType.Code)]
+    [DataRow("a.txt", FileType.PlainText)]
+    [DataRow("a.csv", FileType.PlainText)]
+    [DataRow("a.exe", FileType.Unsupported)]
+    [DataRow("a.dll", FileType.Unsupported)]
+    [DataRow("a.zip", FileType.Unsupported)]
     public void Classify_ReturnsExpectedType(string fileName, FileType expected)
     {
-        Assert.Equal(expected, FileTypeClassifier.Classify(fileName));
+        Assert.AreEqual(expected, FileTypeClassifier.Classify(fileName));
     }
 
-    [Fact]
+    [TestMethod]
     public void Classify_EmptyString_ReturnsPlainText()
     {
-        Assert.Equal(FileType.PlainText, FileTypeClassifier.Classify("Makefile"));
+        Assert.AreEqual(FileType.PlainText, FileTypeClassifier.Classify("Makefile"));
     }
 
-    [Fact]
+    [TestMethod]
     public void BuildPreviewFile_UnsupportedType_ReturnsNull()
     {
-        Assert.Null(FileTypeClassifier.BuildPreviewFile("test.zip"));
+        Assert.IsNull(FileTypeClassifier.BuildPreviewFile("test.zip"));
     }
 
-    [Fact]
+    [TestMethod]
     public void BuildPreviewFile_NullPath_ReturnsNull()
     {
-        Assert.Null(FileTypeClassifier.BuildPreviewFile(null!));
+        Assert.IsNull(FileTypeClassifier.BuildPreviewFile(null!));
     }
 
-    [Fact]
+    [TestMethod]
+    public void BuildPreviewFile_NonexistentFile_ReturnsNull()
+    {
+        // Now requires file to exist — conservative for preview safety.
+        Assert.IsNull(FileTypeClassifier.BuildPreviewFile("/nonexistent/file.txt"));
+    }
+
+    [TestMethod]
     public void BuildPreviewFile_SupportedType_ReturnsPreviewFile()
     {
-        var temp = Path.GetTempFileName();
-        try
-        {
-            File.WriteAllText(temp, "hello");
-            var result = FileTypeClassifier.BuildPreviewFile(temp);
-            Assert.NotNull(result);
-            Assert.Equal(FileType.PlainText, result!.Type);
-            Assert.Equal(new FileInfo(temp).Name, result.DisplayName);
-        }
-        finally
-        {
-            File.Delete(temp);
-        }
+        var path = Path.Combine(_testDir, "test.txt");
+        File.WriteAllText(path, "hello");
+
+        var result = FileTypeClassifier.BuildPreviewFile(path);
+        Assert.IsNotNull(result);
+        Assert.AreEqual(FileType.PlainText, result!.Type);
+        Assert.AreEqual("test.txt", result.DisplayName);
+        Assert.AreEqual(5, result.Size);
     }
 }

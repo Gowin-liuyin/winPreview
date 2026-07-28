@@ -1,18 +1,11 @@
-using System.Runtime.InteropServices;
+namespace winPreview.Services;
 
-namespace winPreview;
-
-/// <summary>
-/// Gets the first selected file path from the foreground Explorer window.
-/// ponytail: COM interop — no UI Automation, no MS shell APIs. Single-purpose, no caching.
-/// </summary>
 public sealed class ExplorerSelectionService
 {
     public string? GetSelectedFilePath()
     {
         try
         {
-            // Late-bound COM to avoid adding interop assemblies.
             var shellType = Type.GetTypeFromProgID("Shell.Application");
             if (shellType is null) return null;
             var shell = Activator.CreateInstance(shellType);
@@ -24,9 +17,6 @@ public sealed class ExplorerSelectionService
 
             foreach (var window in enumerable)
             {
-                var locationName = window.GetType().InvokeMember("LocationName",
-                    System.Reflection.BindingFlags.GetProperty, null, window, null) as string;
-
                 var document = window.GetType().InvokeMember("Document",
                     System.Reflection.BindingFlags.GetProperty, null, window, null);
 
@@ -45,10 +35,6 @@ public sealed class ExplorerSelectionService
                         return path;
                 }
             }
-        }
-        catch (COMException)
-        {
-            // Explorer tab may be in a state that doesn't support folder view — ignore.
         }
         catch (Exception ex)
         {

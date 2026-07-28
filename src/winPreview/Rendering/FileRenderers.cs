@@ -14,7 +14,7 @@ public sealed class PdfRenderer : IFileRenderer
 {
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        view.Navigate(file.FullPath);
+        view.Navigate(new Uri(file.FullPath).AbsoluteUri);
         return Task.CompletedTask;
     }
 }
@@ -25,9 +25,17 @@ public sealed class MarkdownRenderer : IFileRenderer
 
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var md = System.IO.File.ReadAllText(file.FullPath);
+        var md = ReadFileWithLimit(file.FullPath);
         view.NavigateToString(_inner.Render(md));
         return Task.CompletedTask;
+    }
+
+    private static string ReadFileWithLimit(string path, long maxBytes = 10_000_000)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > maxBytes)
+            return $"# File too large\n\nFile size: {info.Length:N0} bytes (limit: {maxBytes:N0})";
+        return System.IO.File.ReadAllText(path);
     }
 }
 
@@ -35,9 +43,17 @@ public sealed class CodeRenderer : IFileRenderer
 {
     public async Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var code = await System.IO.File.ReadAllTextAsync(file.FullPath);
+        var code = ReadFileWithLimit(file.FullPath);
         var lang = DetectLanguage(file.FullPath);
         view.NavigateToString(MonacoHost.GetHtml(code, lang));
+    }
+
+    private static string ReadFileWithLimit(string path, long maxBytes = 10_000_000)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > maxBytes)
+            return $"// File too large: {info.Length:N0} bytes (limit: {maxBytes:N0})";
+        return System.IO.File.ReadAllText(path);
     }
 
     private static string DetectLanguage(string path) =>
@@ -77,7 +93,8 @@ public sealed class ImageRenderer : IFileRenderer
 {
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var uri = new Uri(file.FullPath).AbsoluteUri;
+        var escaped = System.Net.WebUtility.HtmlEncode(file.FullPath);
+        var uri = new Uri(escaped).AbsoluteUri;
         view.NavigateToString(
             "<!DOCTYPE html><html><head><style>" +
             "body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1e1e1e}" +
@@ -91,12 +108,20 @@ public sealed class PlainTextRenderer : IFileRenderer
 {
     public Task RenderAsync(CoreWebView2 view, PreviewFile file)
     {
-        var text = System.IO.File.ReadAllText(file.FullPath);
+        var text = ReadFileWithLimit(file.FullPath);
         var escaped = System.Net.WebUtility.HtmlEncode(text);
         view.NavigateToString(
             "<!DOCTYPE html><html><head><style>" +
             "body{font-family:'Cascadia Code',Consolas,monospace;padding:24px;white-space:pre-wrap;word-break:break-word}" +
             "</style></head><body>" + escaped + "</body></html>");
         return Task.CompletedTask;
+    }
+
+    private static string ReadFileWithLimit(string path, long maxBytes = 10_000_000)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > maxBytes)
+            return $"[File too large: {info.Length:N0} bytes]";
+        return System.IO.File.ReadAllText(path);
     }
 }

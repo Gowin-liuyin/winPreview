@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -11,7 +12,7 @@ public sealed class HotkeyService : IDisposable
     private const int WM_KEYDOWN = 0x0100;
     private const uint VK_SPACE = 0x20;
 
-    private readonly HwndSource? _source;
+    private HwndSource? _source;
     private User32.HookProc? _proc;
     private User32.SafeHHOOK? _hook;
     private bool _disposed;
@@ -22,10 +23,27 @@ public sealed class HotkeyService : IDisposable
     {
         var helper = new WindowInteropHelper(window);
         _source = HwndSource.FromHwnd(helper.Handle);
-        _source?.AddHook(WndProc);
+        if (_source == null)
+        {
+            // Window not ready yet — wait for SourceInitialized.
+            window.SourceInitialized += (_, _) =>
+            {
+                _source = HwndSource.FromHwnd(helper.Handle);
+                InstallHook();
+            };
+        }
+        else
+        {
+            InstallHook();
+        }
+    }
 
+    private void InstallHook()
+    {
+        _source?.AddHook(WndProc);
         _proc = HookCallback;
-        var hMod = Kernel32.GetModuleHandle("kernel32.dll");
+        // Low-level hook: hMod = module containing the callback = current process.
+        var hMod = Kernel32.GetModuleHandle(null);
         _hook = User32.SetWindowsHookEx(User32.HookType.WH_KEYBOARD_LL, _proc, hMod, 0);
     }
 
@@ -74,5 +92,6 @@ public sealed class HotkeyService : IDisposable
         _disposed = true;
         _source?.RemoveHook(WndProc);
         _hook?.Dispose();
+        GC.KeepAlive(_proc);
     }
 }

@@ -9,12 +9,12 @@ public partial class App : Application
     private TrayIconService? _tray;
     private HotkeyService? _hotkey;
     private MainWindow? _mainWindow;
+    private ExplorerSelectionService? _explorerSel;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Check WebView2 Runtime is installed.
         try
         {
             var version = CoreWebView2Environment.GetAvailableBrowserVersionString();
@@ -31,7 +31,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"WebView2 Runtime check failed:\n{ex.Message}",
+                "WebView2 Runtime check failed:\n" + ex.Message,
                 "winPreview", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
             return;
@@ -39,21 +39,20 @@ public partial class App : Application
 
         _mainWindow = new MainWindow();
         _tray = new TrayIconService(() => _mainWindow!);
+        _explorerSel = new ExplorerSelectionService();
 
-        // Wait for window to be ready before installing hook.
         _mainWindow.SourceInitialized += (_, _) =>
         {
             _hotkey = new HotkeyService(_mainWindow);
             _hotkey.HotkeyPressed += (_, _) =>
             {
-                var svc = new ExplorerSelectionService();
-                var path = svc.GetSelectedFilePath();
+                var path = _explorerSel!.GetSelectedFilePath();
                 if (path is null) return;
 
                 var file = Core.Services.FileTypeClassifier.BuildPreviewFile(path);
                 if (file is null) return;
 
-                _mainWindow.Dispatcher.InvokeAsync(() => _mainWindow.ShowPreview(file));
+                _mainWindow!.Dispatcher.InvokeAsync(() => _mainWindow.ShowPreview(file));
             };
         };
 
